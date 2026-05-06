@@ -20,7 +20,7 @@ with col1:
 
 # ── Dynamic scenario options based on operation mode ────────
 DRILLING_SCENARIOS = ["Normal Drilling", "Well Kick", "Lost of Circulation", "Stuck Pipe"]
-TRIPPING_SCENARIOS = ["POOH", "RIH", "Tight Spots", "Overpull"]
+TRIPPING_SCENARIOS = ["POOH", "RIH", "Tight Spot | Pipe Stuck While Tripping", "Overpull"]
 
 DRILLING_FILES = {
     "Normal Drilling":      "data/Normal.csv",
@@ -31,7 +31,7 @@ DRILLING_FILES = {
 TRIPPING_FILES = {
     "POOH":        "data/Tripping/POOH.csv",
     "RIH":         "data/Tripping/RIH.csv",
-    "Tight Spots": "data/Tripping/Tight Spots.csv",
+    "Tight Spot | Pipe Stuck While Tripping": "data/Tripping/Tight Spots.csv",
     "Overpull":    "data/Tripping/Overpull.csv",
 }
 
@@ -87,6 +87,7 @@ MASTER_COLORS = {
     "Torque":         "#FF6BFF",
     "RPM":            "#00E5FF",
     "Hook Load":      "#0000FF",
+    "SPM":            "#CA9BF7"
 }
 FALLBACK_COLORS = [
     "#E040FB", "#00BCD4", "#76FF03", "#FF6E40", "#40C4FF",
@@ -94,7 +95,7 @@ FALLBACK_COLORS = [
 ]
 
 # ── Parameters ───────────────────────────────────────────────
-all_params = ["Block Position", "SPP", "Flow Out", "WOB", "PVT", "Hook Load", "Torque"]
+all_params = ["Block Position", "SPP", "Flow Out", "WOB", "PVT", "SPM", "Hook Load", "Torque"]
 
 # Adjust parameters for Tripping mode
 if operation_mode == "Tripping":
@@ -168,6 +169,7 @@ PRETTY_NAMES = {
     "ROP":       "Rate of Penetration",
     "Hook Load": "Hookload",
     "PVT":       "Trip Tank" if operation_mode == "Tripping" else "PVT",
+    "SPM": "Pump Strokes",
 }
 def pretty(p): return PRETTY_NAMES.get(p, p)
 
@@ -180,6 +182,7 @@ X_RANGES = {
     "PVT":       lambda d: [0, 600],
     "Hook Load": lambda d: [10, 100],
     "Torque":    lambda d: [0, 10000],
+    "SPM":       lambda d: [1, 200]
 }
 def get_x_range(param, data):
     if param in X_RANGES:
@@ -189,12 +192,26 @@ def get_x_range(param, data):
     return [col_min - pad, col_max + pad]
 
 # ── Note color logic ─────────────────────────────────────────
-def note_color(note_text):
-    if "Drilling" in note_text: return "#00FF33"
-    if "SPP" in note_text or "📈" in note_text: return "#FF0000"
-    if "Flow" in note_text: return "#FFFFFF"
+def note_color(Note_Param):
+    if "Block Position" in Note_Param: return "#00FF33"
+    if "SPP" in Note_Param: return "#FF0000"
+    if "Flow Out" in Note_Param: return "#FFFFFF"
+    if "PVT" in Note_Param: return "#0095FF"
+    if "SPM" in Note_Param: return "#CA9BF7"
+
     return "#0095FF"
 
+# # MASTER_COLORS = {
+#     "Block Position": "#00FF33",
+#     "SPP":            "#FF0000",
+#     "Flow Out":       "#FFFFFF",
+#     "WOB":            "#FFC800",
+#     "PVT":            "#0095FF",
+#     "ROP":            "#FF9244",
+#     "Torque":         "#FF6BFF",
+#     "RPM":            "#00E5FF",
+#     "Hook Load":      "#0000FF",
+#     "SPM":            "#CA9BF7"
 # ── Chart Placeholder ────────────────────────────────────────
 st.markdown("---")
 chart_placeholder = st.empty()
@@ -235,6 +252,7 @@ def build_base_figure(df, params, colors_map):
     return fig
 
 st.markdown("Hassan Abdelghany © 2026 | All Rights Reserved", text_alignment="center")
+st.markdown("Click Here to Visit [My LinkedIn Profile](https://www.linkedin.com/in/hassan-abdelghany-hussein/)", text_alignment="center")
 
 # ── Simulation ───────────────────────────────────────────────
 if run:
@@ -262,10 +280,24 @@ if run:
                         font=dict(color=color, size=10), align="left"
                     ))
             if pd.notna(row.get("Zone_Line")) and str(row["Zone_Line"]).strip():
+                zone_label = str(row["Zone_Line"]).strip()
                 shapes.append(dict(
                     type="line", xref="paper", yref="y",
                     x0=0, x1=1, y0=row["Time"], y1=row["Time"],
                     line=dict(color="#FF4444", width=2, dash="dash")
+                ))
+                data_annotations.append(dict(
+                    x=0.5, y=row["Time"],
+                    xref="paper", yref="y",
+                    text=f"<b>▶ {zone_label}</b>",
+                    showarrow=False,
+                    xanchor="center",
+                    yanchor="bottom",
+                    bgcolor="rgba(0,0,0,0.6)",
+                    bordercolor="#FF4444",
+                    borderwidth=1.5,
+                    borderpad=4,
+                    font=dict(color="#FFFFFF", size=10),
                 ))
 
         for col_idx, col in enumerate(selected_params):
